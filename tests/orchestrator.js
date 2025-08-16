@@ -1,0 +1,38 @@
+const retry = require("async-retry");
+import database from "infra/database.js";
+import migrator from "model/migrator.js";
+
+async function waitForAllServices() {
+  await waitForWebServer();
+
+  async function waitForWebServer() {
+    retry(fetchStatusPage, {
+      retries: 100,
+      maxTimeout: 1000, // Máximo de milisegundos entre os retries
+    });
+
+    async function fetchStatusPage() {
+      const response = await fetch("http://localhost:3000/api/v1/status");
+
+      if (response.status !== 200) {
+        throw Error();
+      }
+    }
+  }
+}
+
+async function clearDatabase() {
+  await database.query("DROP schema public cascade; CREATE schema public;");
+}
+
+async function runPendingMigrations() {
+  await migrator.runPendingMigrated();
+}
+
+const orchestrator = {
+  waitForAllServices,
+  clearDatabase,
+  runPendingMigrations,
+};
+
+export default orchestrator;
